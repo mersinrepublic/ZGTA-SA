@@ -1,0 +1,55 @@
+name: Build ZGTASA IPA
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check Xcode
+        run: |
+          xcodebuild -version
+          xcode-select -p
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.4'
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Setup Rust
+        run: zsh native-physics/setup.sh
+
+      - name: Install Metal Toolchain
+        run: xcodebuild -downloadComponent MetalToolchain
+
+      - name: Build iPhone App
+        run: zsh build_native.sh device --release
+
+      - name: Package IPA
+        run: |
+          mkdir -p Payload
+          cp -R local-only/native-build/Build/Products/Release-iphoneos/ZGTASA.app Payload/
+          /usr/bin/ditto -c -k --sequesterRsrc --keepParent Payload ZGTASA.ipa
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZGTASA-IPA
+          path: ZGTASA.ipa
+          if-no-files-found: error
