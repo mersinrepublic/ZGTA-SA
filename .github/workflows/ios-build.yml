@@ -15,10 +15,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Select Xcode
+      - name: Check Xcode
         run: |
           xcodebuild -version
-          xcode-select -p
+          xcodebuild -showsdks
 
       - name: Install XcodeGen
         run: brew install xcodegen
@@ -33,20 +33,28 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install Rust
+      - name: Setup Rust
         run: zsh native-physics/setup.sh
-
-      - name: Install Metal Toolchain
-        run: xcodebuild -downloadComponent MetalToolchain
 
       - name: Build iPhone app
         run: zsh build_native.sh device --debug
+
+      - name: Verify app
+        run: |
+          APP="local-only/native-build/Build/Products/Debug-iphoneos/ZGTASA.app"
+          test -d "$APP" || {
+            echo "ZGTASA.app bulunamadi"
+            exit 1
+          }
+          echo "Uygulama bulundu:"
+          ls -la "$APP"
 
       - name: Package IPA
         run: |
           mkdir -p Payload
           cp -R local-only/native-build/Build/Products/Debug-iphoneos/ZGTASA.app Payload/
-          zip -qr ZGTASA.ipa Payload
+          /usr/bin/ditto -c -k --sequesterRsrc --keepParent Payload ZGTASA.ipa
+          test -f ZGTASA.ipa
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
@@ -54,3 +62,4 @@ jobs:
           name: ZGTASA-IPA
           path: ZGTASA.ipa
           if-no-files-found: error
+          retention-days: 7
